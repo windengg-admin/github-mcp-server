@@ -1,0 +1,41 @@
+name: Multi-org release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/build-ui
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go test ./...
+      - name: Build Linux ARM64 and x64
+        run: |
+          mkdir -p dist build
+          for arch in arm64 amd64; do
+            name=$arch
+            if [ "$arch" = amd64 ]; then name=x86_64; fi
+            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X main.version=multi-org-${GITHUB_RUN_NUMBER} -X main.commit=${GITHUB_SHA}" \
+              -o build/github-mcp-server ./cmd/github-mcp-server
+            tar -czf "dist/github-mcp-server_Linux_${name}.tar.gz" -C build github-mcp-server
+          done
+          cd dist && sha256sum *.tar.gz > checksums.txt
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "multi-org-${GITHUB_RUN_NUMBER}" dist/* \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "multi-org-${GITHUB_RUN_NUMBER}" \
+            --notes "github-mcp-server with multi-organization GitHub App support. See MULTI_ORG.md."
