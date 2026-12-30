@@ -13,10 +13,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/build-ui
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      - name: Version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # <GitHub's release this code is built on>-multi-org.<run number>, e.g. 2.4.2-multi-org.2
+          parent=$(gh api "repos/$GITHUB_REPOSITORY" --jq '.parent.full_name // empty')
+          if [ -n "$parent" ]; then git fetch --quiet --tags "$GITHUB_SERVER_URL/$parent"; fi
+          base=$(git describe --tags --match 'v[0-9]*' --exclude '*-*' --abbrev=0)
+          echo "VERSION=${base#v}-multi-org.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
       - name: Test
         run: go test ./...
       - name: Build Linux ARM64 and x64
@@ -26,7 +37,7 @@ jobs:
             name=$arch
             if [ "$arch" = amd64 ]; then name=x86_64; fi
             CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
-              -ldflags "-s -w -X main.version=multi-org-${GITHUB_RUN_NUMBER} -X main.commit=${GITHUB_SHA}" \
+              -ldflags "-s -w -X main.version=${VERSION} -X main.commit=${GITHUB_SHA}" \
               -o build/github-mcp-server ./cmd/github-mcp-server
             tar -czf "dist/github-mcp-server_Linux_${name}.tar.gz" -C build github-mcp-server
           done
@@ -37,5 +48,5 @@ jobs:
         run: |
           gh release create "multi-org-${GITHUB_RUN_NUMBER}" dist/* \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
-            --title "multi-org-${GITHUB_RUN_NUMBER}" \
+            --title "$VERSION" \
             --notes "github-mcp-server with multi-organization GitHub App support. See MULTI_ORG.md."
