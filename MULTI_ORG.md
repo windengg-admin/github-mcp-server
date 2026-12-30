@@ -55,11 +55,20 @@ without a token. Another account's token is never used instead.
 ARM64 and x64 binaries on every push to `main`. It takes the repository name
 from GitHub, so nothing needs editing after a rename or move.
 
+The version the server reports is `<base>-multi-org.<run>`, for example `2.4.2-multi-org.2`:
+
+| Part | Meaning |
+|---|---|
+| `<base>` | Newest release tag of the forked repository that is in this code (`git describe`) |
+| `<run>` | Number of the workflow run; it goes up with every build |
+
+The release tag stays `multi-org-<run>`.
+
 ## Updating from GitHub's releases
 
 Use **Sync fork** on GitHub. If GitHub changes the same lines, resolve the
 conflict, then push; a new release is built. The changes are in
-`internal/githubapp/` (`multi.go`, `owner.go`, `context.go`), with small edits
+`internal/githubapp/` (`multi.go`, `owner.go`, `context.go`, `gittoken.go`), with small edits
 in `cmd/github-mcp-server/main.go`, `internal/ghmcp/server.go`,
 `pkg/github/server.go` and `pkg/http/transport/bearer.go`.
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/github/github-mcp-server/v2/internal/githubapp"
 	gherrors "github.com/github/github-mcp-server/v2/pkg/errors"
 	"github.com/github/github-mcp-server/v2/pkg/inventory"
 	"github.com/github/github-mcp-server/v2/pkg/octicons"
@@ -205,6 +206,11 @@ func NewMCPServer(ctx context.Context, cfg *MCPServerConfig, deps ToolDependenci
 	// found" error clients hit after the tool returns a ui:// URI.
 	if UIAssetsAvailable() {
 		RegisterUIResources(ghServer, cfg.ReadOnly)
+	}
+
+	// Off unless GITHUB_GIT_TOKEN is set; see GIT_TOKEN.md.
+	if err := githubapp.AddGitTokenTool(ghServer, cfg.Host, cfg.ReadOnly, cfg.TokenProvider != nil || cfg.RequestTokenProvider != nil); err != nil {
+		return nil, err
 	}
 
 	return ghServer, nil
